@@ -1,7 +1,7 @@
 /* Dossier de chantier – application (PWA) */
 'use strict';
 {
-const VERSION = '1.0.0';
+const VERSION = '1.0.1';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad2 = n => String(n).padStart(2, '0');
@@ -181,8 +181,14 @@ const mails = t => [...new Set((String(t).match(/[A-Za-z0-9._%+'-]+@[A-Za-z0-9.-
   });
 });
 
+function sentBtn() {
+  const b = $('sentBtn'), on = D.status === 'envoye';
+  b.textContent = on ? '✓ Envoyé le ' + (D.sentAt || '') : 'Marquer comme envoyé';
+  b.classList.toggle('done', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+}
 function statusLine() {
   if (!D) return;
+  sentBtn();
   const st = D.status === 'envoye' ? 'envoye' : D.status === 'signe' ? 'signe' : 'brouillon';
   $('stLine').innerHTML = `<span class="chip ${st}">${STATUS[st]}</span> ${D.locked ? 'Verrouillé – signé le ' + esc(D.sigAt) : 'En cours de saisie'}${D.sentAt ? ' · envoyé le ' + esc(D.sentAt) : ''}`;
   $('hsub').textContent = [D.affaire ? 'Affaire ' + D.affaire : 'Nouveau dossier', D.rapport ? 'rapport ' + D.rapport : ''].filter(Boolean).join(' · ');
@@ -359,8 +365,10 @@ function gen() {
   let b = `Bonjour,\n\nVous trouverez ci-joint le dossier de chantier${refTxt() ? ` (${refTxt()})` : ''} du ${fdate(D.date)}${D.adresse ? ` (${D.adresse})` : ''}, ${D.sig ? `signé${D.signom ? ' par ' + D.signom : ''} pour prise de connaissance et accord` : 'pour prise de connaissance'}.\n`;
   const tr = [...D.tasks.map(t => '- ' + t), ...(D.travaux.trim() ? ['- ' + D.travaux.trim()] : [])];
   if (tr.length) b += `\nTravaux réalisés :\n${tr.join('\n')}\n`;
-  const df = D.photos.map((p, i) => [p, i]).filter(([p]) => p.s === 'Défaut');
-  if (df.length) b += `\nDéfauts constatés :\n${df.map(([p, i]) => `- Photo ${i + 1} : ${p.c || 'voir dossier'}`).join('\n')}\n`;
+  if (D.photos.length) {
+    const nd = D.photos.filter(p => p.s === 'Défaut').length;
+    b += `\nPhotos (${D.photos.length}, dans le PDF joint)${nd ? ` - dont ${nd} défaut(s)` : ''} :\n${D.photos.map((p, i) => `- Photo ${i + 1} (${p.s || 'Information'})${p.c ? ' : ' + p.c.trim() : ''}`).join('\n')}\n`;
+  }
   b += res ? `\nRéserves / remarques :\n${res}\n` : `\nAucune réserve.\n`;
   if (D.prochaine) b += `\nProchaine intervention prévue le ${fdate(D.prochaine)}.\n`;
   const sig = [D.auteur, D.entreprise, D.email].map(s => (s || '').trim()).filter(Boolean);
@@ -431,9 +439,10 @@ function build() {
   }
   return doc.output('blob');
 }
+const safe = t => String(t || '').normalize('NFC').replace(/[^\p{L}\p{N} ._-]+/gu, ' ').replace(/\s+/g, ' ').trim();
 const fname = () => {
-  const a = (D.affaire || D.client || 'client').replace(/[^\w-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40) || 'client';
-  return `Dossier_chantier_${a}${D.rapport ? '_R' + String(D.rapport).replace(/\D/g, '') : ''}_${fdate(D.date).replace(/\./g, '-')}.pdf`;
+  const parts = ['Dossier de chantier', D.affaire ? 'Affaire ' + D.affaire : '', D.rapport ? 'Rapport ' + D.rapport : '', fdate(D.date), D.client].map(safe).filter(Boolean);
+  return parts.join(' - ').slice(0, 120) + '.pdf';
 };
 function makePdf() {
   if (!window.jspdf) { $('msg').textContent = 'Bibliothèque PDF non chargée.'; return null; }
@@ -448,9 +457,15 @@ async function saveFile(name, blob, okMsg) {
 async function markSent() {
   if (D.status !== 'envoye') { D.status = 'envoye'; D.sentAt = nowTxt(); statusLine(); await saveNow(); }
 }
-$('sentBtn').addEventListener('click', markSent);
+$('sentBtn').addEventListener('click', async () => {
+  const b = $('sentBtn');
+  if (D.status !== 'envoye') { await markSent(); $('msg').textContent = 'Dossier marqué comme envoyé.'; return; }
+  if (b.dataset.ok !== '1') { b.dataset.ok = '1'; b.textContent = 'Annuler « envoyé » ?'; setTimeout(() => { b.dataset.ok = ''; sentBtn(); }, 3000); return; }
+  b.dataset.ok = ''; D.status = D.locked ? 'signe' : 'brouillon'; D.sentAt = ''; statusLine(); await saveNow();
+});
 $('dupBtn').addEventListener('click', async () => { await saveNow(); const d = await nextReport(D); openDossier(d.id); });
 $('pdf').addEventListener('click', () => { const b = makePdf(); if (b) saveFile(fname(), b, `PDF téléchargé : ${fname()} (${Math.round(b.size / 1024)} Ko).` + (isIOS ? ' Pour l\'envoyer : Fichiers → Téléchargements → PDF → Partager → Outlook.' : '')); });
+const ascii = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\x20-\x7e]/g, '_').replace(/"/g, '');
 const u8b64 = u => { let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
 const wrap76 = t => t.replace(/.{1,76}/g, '$&\r\n');
 $('eml').addEventListener('click', async () => {
@@ -458,7 +473,7 @@ $('eml').addEventListener('click', async () => {
   const pdf64 = u8b64(new Uint8Array(await b.arrayBuffer())), enc = new TextEncoder();
   const eml = ['X-Unsent: 1', `To: ${toList().join(', ')}`, `Subject: =?UTF-8?B?${u8b64(enc.encode(D.subj))}?=`, 'MIME-Version: 1.0', `Content-Type: multipart/mixed; boundary="${bd}"`, '',
     `--${bd}`, 'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', wrap76(u8b64(enc.encode(D.body.replace(/\r?\n/g, '\r\n')))),
-    `--${bd}`, `Content-Type: application/pdf; name="${name}"`, `Content-Disposition: attachment; filename="${name}"`, 'Content-Transfer-Encoding: base64', '', wrap76(pdf64), `--${bd}--`, ''].join('\r\n');
+    `--${bd}`, `Content-Type: application/pdf; name="${ascii(name)}"`, `Content-Disposition: attachment; filename="${ascii(name)}"; filename*=UTF-8''${encodeURIComponent(name)}`, 'Content-Transfer-Encoding: base64', '', wrap76(pdf64), `--${bd}--`, ''].join('\r\n');
   await saveFile(name.replace(/\.pdf$/, '.eml'), new Blob([eml], { type: 'message/rfc822' }), 'Mail prêt : ouvrez le fichier .eml téléchargé, il s\'ouvre dans Outlook avec le PDF joint. Vérifiez puis Envoyer.');
   markSent();
 });

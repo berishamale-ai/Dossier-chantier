@@ -110,3 +110,6 @@ section h2 b{flex:none;width:30px;height:30px;border-radius:50%;background:var(-
 .acts small{display:block;font-weight:400;font-size:12px;opacity:.85}
 #msg{font-size:14px;min-height:1.4em;margin-top:10px;font-weight:600}
 .foot{padding:26px 0 40px;text-align:center;color:var(--mut);font-size:12px}
+
+#sentBtn.done{background:#e3e1de!important;color:#6b6762!important;border:1px solid #cfcac3!important}
+@media (prefers-color-scheme:dark){#sentBtn.done{background:#2e2c2a!important;color:#9a948c!important;border-color:#3a3734!important}}
