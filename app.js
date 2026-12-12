@@ -1,7 +1,7 @@
 /* Dossier de chantier – application (PWA) */
 'use strict';
 {
-const VERSION = '1.0.7';
+const VERSION = '1.0.8';
 const ABSENT = 'Le client ou son représentant n\'était pas présent pour la signature. Le présent rapport lui est transmis pour information.';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -213,7 +213,7 @@ $('bkFile').addEventListener('change', e => { const f = e.target.files[0]; e.tar
 /* ---------- formulaire ---------- */
 function fill() {
   F.forEach(k => { $(k).value = D[k] || ''; });
-  $('present').checked = !!D.clientPresent; $('sigArea').hidden = !D.clientPresent;
+  $('present').checked = !!D.clientPresent; $('sigArea').hidden = !D.clientPresent; $('absentTxt').hidden = !!D.clientPresent; $('absentTxt').textContent = ABSENT;
   renderTasks(); auto(); statusLine();
 }
 F.forEach(k => $(k).addEventListener('input', async () => {
@@ -387,7 +387,7 @@ $('sigclr').addEventListener('click', () => { if (!D || D.locked) return; D.sig 
 
 $('present').addEventListener('change', () => {
   if (!D || D.locked) { $('present').checked = !!(D && D.clientPresent); return; }
-  D.clientPresent = $('present').checked; $('sigArea').hidden = !D.clientPresent;
+  D.clientPresent = $('present').checked; $('sigArea').hidden = !D.clientPresent; $('absentTxt').hidden = D.clientPresent;
   if (!D.clientPresent) { D.sig = null; D.sigAt = ''; drawSig(); }
   applyLock(); auto(); scheduleSave();
 });
@@ -519,6 +519,39 @@ function build() {
   return doc.output('blob');
 }
 const safe = t => String(t || '').normalize('NFC').replace(/[^\p{L}\p{N} ._-]+/gu, ' ').replace(/\s+/g, ' ').trim();
+/* aperçu */
+let pdfjsP = null;
+function loadPdfjs() {
+  if (pdfjsP) return pdfjsP;
+  pdfjsP = new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'lib/pdfjs/pdf.min.js';
+    sc.onload = () => { window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'lib/pdfjs/pdf.worker.min.js'; res(window.pdfjsLib); };
+    sc.onerror = () => { pdfjsP = null; rej(new Error('lecteur PDF indisponible')); }; document.head.appendChild(sc); });
+  return pdfjsP;
+}
+async function preview() {
+  let blob; try { blob = build(); } catch (e) { $('msg').textContent = 'Erreur PDF : ' + e.message; return; }
+  $('pvBox').hidden = false; document.body.style.overflow = 'hidden'; $('pvTitle').textContent = 'Aperçu'; $('pvPages').innerHTML = '<p>Préparation de l\'aperçu…</p>';
+  try {
+    const lib = await loadPdfjs(); const pdf = await lib.getDocument({ data: new Uint8Array(await blob.arrayBuffer()) }).promise;
+    $('pvTitle').textContent = `Aperçu – ${pdf.numPages} page${pdf.numPages > 1 ? 's' : ''}`; $('pvPages').innerHTML = '';
+    const w = Math.min(820, $('pvPages').clientWidth - 28) * (window.devicePixelRatio || 1);
+    for (let i = 1; i <= pdf.numPages; i++) {
+      if ($('pvBox').hidden) return;
+      const pg = await pdf.getPage(i); const v1 = pg.getViewport({ scale: 1 }); const vp = pg.getViewport({ scale: w / v1.width });
+      const c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+      await pg.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+      const img = new Image(); img.alt = 'Page ' + i; img.src = c.toDataURL('image/jpeg', .85); $('pvPages').appendChild(img);
+    }
+  } catch (e) {
+    const url = URL.createObjectURL(blob); $('pvPages').innerHTML = '<p>Aperçu intégré indisponible.</p>';
+    const a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; a.className = 'btn'; a.textContent = 'Ouvrir le PDF'; $('pvPages').appendChild(a);
+  }
+}
+function closePreview() { $('pvBox').hidden = true; $('pvPages').innerHTML = ''; document.body.style.overflow = ''; }
+$('prevBtn').addEventListener('click', preview);
+$('pvClose').addEventListener('click', closePreview);
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('pvBox').hidden) closePreview(); });
+
 const fname = () => {
   const parts = ['Dossier de chantier', D.affaire ? 'Affaire ' + D.affaire : '', D.rapport ? 'Rapport ' + D.rapport : '', fdate(D.date), D.client].map(safe).filter(Boolean);
   return parts.join(' - ').slice(0, 120) + '.pdf';
@@ -601,6 +634,7 @@ if ('serviceWorker' in navigator && !framed && (location.protocol === 'https:' |
   navigator.serviceWorker.register('sw.js').then(reg => {
     const ask = w => { $('updBar').hidden = false; $('updBtn').onclick = () => w.postMessage('skipWaiting'); };
     if (reg.waiting && navigator.serviceWorker.controller) ask(reg.waiting);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
     reg.addEventListener('updatefound', () => { const w = reg.installing; w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) ask(w); }); });
   }).catch(() => {});
   let reloaded = false;

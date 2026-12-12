@@ -103,7 +103,7 @@
 <section><div class="wrap">
   <h2><b>5</b>Signature du client</h2>
   <label class="pres"><input type="checkbox" id="present"> Client ou représentant présent pour la signature</label>
-  <p class="note" id="presNote">Sans coche : le rapport indique que le client ou son représentant n'était pas présent pour la signature.</p>
+  <div class="decl" id="absentTxt"></div>
   <div id="sigArea" hidden>
   <div class="decl">Le client déclare avoir pris connaissance du présent rapport et en accepter le contenu.</div>
   <label for="signom">Nom du signataire</label><input id="signom" autocomplete="off">
@@ -125,6 +125,7 @@
     <label for="body">Texte du mail (modifiable)</label><textarea id="body" rows="13"></textarea>
     <button id="regen" class="sec" style="margin-top:8px;min-height:40px;font-size:14px">Refaire le texte automatiquement</button>
   </div>
+  <button id="prevBtn" class="prev">Aperçu du rapport (PDF)</button>
   <div class="acts">
     <button id="share" hidden>Partager avec le PDF joint<small>Partager → Outlook : objet, texte et PDF</small></button>
     <button id="ios" hidden>Envoyer via Outlook (iPhone)<small>mail copié + PDF enregistré + Outlook</small></button>
@@ -149,6 +150,7 @@
   </div>
 </div></section>
 <p class="foot" id="ver"></p>
+<div id="pvBox" hidden><div class="pvbar"><b id="pvTitle">Aperçu</b><button id="pvClose" class="sec">Fermer</button></div><div id="pvPages"></div></div>
 </main>
 
 <script src="lib/jspdf.umd.min.js"></script>

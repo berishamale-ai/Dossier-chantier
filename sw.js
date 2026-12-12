@@ -1,6 +1,6 @@
 // Service worker : met l'application en cache pour l'utiliser hors connexion.
 // Changer VERSION à chaque mise à jour des fichiers pour que les appareils la reçoivent.
-const VERSION = 'chantier-v1.0.7';
+const VERSION = 'chantier-v1.0.8';
 const FILES = [
   './',
   './index.html',
@@ -8,6 +8,8 @@ const FILES = [
   './app.js',
   './manifest.webmanifest',
   './lib/jspdf.umd.min.js',
+  './lib/pdfjs/pdf.min.js',
+  './lib/pdfjs/pdf.worker.min.js',
   './fonts/mulish-latin-400-normal.woff2',
   './fonts/mulish-latin-600-normal.woff2',
   './fonts/mulish-latin-700-normal.woff2',
