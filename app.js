@@ -1,7 +1,7 @@
 /* Dossier de chantier – application (PWA) */
 'use strict';
 {
-const VERSION = '1.1.0';
+const VERSION = '1.1.1';
 const ABSENT = 'Le client ou son représentant n\'était pas présent pour la signature. Le présent rapport lui est transmis pour information.';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -619,11 +619,16 @@ $('eml').addEventListener('click', async () => {
 });
 $('share').addEventListener('click', async () => {
   const b = makePdf(); if (!b) return;
-  let copied = copySync(D.body);
-  try { if (navigator.clipboard) { navigator.clipboard.writeText(D.body).catch(() => {}); copied = true; } } catch (e) {}
+  // le menu Partager d'iOS ne transmet pas le destinataire : on le copie pour le coller dans « À »
+  const to = toList().join(', ');
+  let copied = false;
+  if (to) { copied = copySync(to); try { if (navigator.clipboard) { navigator.clipboard.writeText(to).catch(() => {}); copied = true; } } catch (e) {} }
   try {
     await navigator.share({ files: [new File([b], fname(), { type: 'application/pdf' })], text: D.subj + '\n\n' + D.body });
-    $('msg').textContent = copied ? 'Mail préparé : objet en première ligne, puis le texte. Si le texte manque dans Outlook : appui long dans le corps → Coller (déjà copié).' : 'Dans Outlook : collez le texte du mail (bouton « Copier le mail »).'; markSent();
+    $('msg').textContent = to
+      ? (copied ? `Dans Outlook : touchez « À », appui long → Coller (${to}), puis Envoyer.` : `Dans Outlook, ajoutez le destinataire : ${to}`)
+      : 'Dans Outlook : ajoutez le destinataire, puis Envoyer.';
+    markSent();
   } catch (e) { if (e.name !== 'AbortError') $('msg').textContent = 'Partage impossible ici : utilisez « Télécharger le PDF ».'; }
 });
 $('ios').addEventListener('click', async () => {
