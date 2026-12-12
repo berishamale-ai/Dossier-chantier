@@ -1,7 +1,7 @@
 /* Dossier de chantier – application (PWA) */
 'use strict';
 {
-const VERSION = '1.0.3';
+const VERSION = '1.0.4';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad2 = n => String(n).padStart(2, '0');
@@ -447,7 +447,7 @@ function gen() {
 const toList = () => (D.dest || '').split(/[,;\s]+/).filter(Boolean);
 function upd() {
   $('mail').href = `mailto:${toList().map(a => encodeURIComponent(a).replace(/%40/g, '@')).join(',')}?subject=${encodeURIComponent(D.subj)}&body=${encodeURIComponent(D.body)}`;
-  $('olk').href = `ms-outlook://compose?to=${encodeURIComponent(toList().join(','))}&subject=${encodeURIComponent(D.subj || '')}`;
+  $('olk').href = `ms-outlook://compose?to=${encodeURIComponent(toList().join(','))}&subject=${encodeURIComponent(D.subj || '')}&body=${encodeURIComponent(D.body || '')}`;
 }
 function auto() { if (!D) return; if (!D.edited) { D.subj = subject(); D.body = gen(); $('subj').value = D.subj; $('body').value = D.body; } upd(); }
 
@@ -554,8 +554,8 @@ $('share').addEventListener('click', async () => {
   let copied = copySync(D.body);
   try { if (navigator.clipboard) { navigator.clipboard.writeText(D.body).catch(() => {}); copied = true; } } catch (e) {}
   try {
-    await navigator.share({ files: [new File([b], fname(), { type: 'application/pdf' })], text: D.subj });
-    $('msg').textContent = (copied ? 'Texte du mail copié : dans Outlook, appui long dans le corps du mail → Coller. ' : 'Collez le texte du mail (bouton « Copier le mail »). ') + 'Ajoutez le destinataire si besoin.'; markSent();
+    await navigator.share({ files: [new File([b], fname(), { type: 'application/pdf' })], text: D.subj + '\n\n' + D.body });
+    $('msg').textContent = 'Mail préparé dans l\'application choisie : vérifiez le destinataire, puis Envoyer. (Texte aussi copié, au besoin.)'; markSent();
   } catch (e) { if (e.name !== 'AbortError') $('msg').textContent = 'Partage impossible ici : utilisez « Télécharger le PDF ».'; }
 });
 $('ios').addEventListener('click', async () => {
