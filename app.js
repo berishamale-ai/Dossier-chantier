@@ -1,7 +1,7 @@
 /* Dossier de chantier – application (PWA) */
 'use strict';
 {
-const VERSION = '1.0.9';
+const VERSION = '1.1.0';
 const ABSENT = 'Le client ou son représentant n\'était pas présent pour la signature. Le présent rapport lui est transmis pour information.';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -447,8 +447,24 @@ function gen() {
   return b + `\nMeilleures salutations\n\n${sig.join('\n')}`;
 }
 const toList = () => (D.dest || '').split(/[,;\s]+/).filter(Boolean);
+const enc = encodeURIComponent;
+function mailApps() {
+  const to = toList(), toS = to.join(','), su = D.subj || '', bo = D.body || '';
+  const mailto = `mailto:${to.map(a => enc(a).replace(/%40/g, '@')).join(',')}?subject=${enc(su)}&body=${enc(bo)}`;
+  const list = coarse ? [
+    ['mail', isIOS ? 'Mail (app iPhone)' : 'Application mail par défaut', mailto],
+    ['', 'Outlook', `ms-outlook://compose?to=${enc(toS)}&subject=${enc(su)}&body=${enc(bo)}`],
+    ['', 'Gmail', `googlegmail://co?to=${enc(toS)}&subject=${enc(su)}&body=${enc(bo)}`]
+  ] : [
+    ['mail', 'Application mail du PC (Outlook bureau…)', mailto],
+    ['', 'Outlook web (Microsoft 365)', `https://outlook.office.com/mail/deeplink/compose?to=${enc(toS)}&subject=${enc(su)}&body=${enc(bo)}`],
+    ['', 'Outlook.com / Hotmail', `https://outlook.live.com/mail/0/deeplink/compose?to=${enc(toS)}&subject=${enc(su)}&body=${enc(bo)}`],
+    ['', 'Gmail', `https://mail.google.com/mail/?view=cm&fs=1&to=${enc(toS)}&su=${enc(su)}&body=${enc(bo)}`]
+  ];
+  $('mailLinks').innerHTML = list.map(([id, l, u]) => `<a class="btn sec"${id ? ` id="${id}"` : ''} href="${esc(u)}"${u.startsWith('http') ? ' target="_blank" rel="noopener"' : ''}>${esc(l)}</a>`).join('');
+}
 function upd() {
-  $('mail').href = `mailto:${toList().map(a => encodeURIComponent(a).replace(/%40/g, '@')).join(',')}?subject=${encodeURIComponent(D.subj)}&body=${encodeURIComponent(D.body)}`;
+  mailApps();
   $('olk').href = `ms-outlook://compose?to=${encodeURIComponent(toList().join(','))}&subject=${encodeURIComponent(D.subj || '')}&body=${encodeURIComponent(D.body || '')}`;
 }
 function auto() { if (!D) return; if (!D.edited) { D.subj = subject(); D.body = gen(); $('subj').value = D.subj; $('body').value = D.body; } upd(); }
@@ -575,7 +591,20 @@ $('sentBtn').addEventListener('click', async () => {
   b.dataset.ok = ''; D.status = D.locked ? 'signe' : 'brouillon'; D.sentAt = ''; statusLine(); await saveNow();
 });
 $('dupBtn').addEventListener('click', async () => { await saveNow(); const d = await nextReport(D); openDossier(d.id); });
-$('pdf').addEventListener('click', () => { const b = makePdf(); if (b) saveFile(fname(), b, `PDF téléchargé : ${fname()} (${Math.round(b.size / 1024)} Ko).` + (isIOS ? ' Pour l\'envoyer : Fichiers → Téléchargements → PDF → Partager → Outlook.' : '')); });
+async function saveAs(name, blob, kind, okMsg) {
+  const types = kind === 'pdf' ? [{ description: 'Document PDF', accept: { 'application/pdf': ['.pdf'] } }] : [{ description: 'Sauvegarde', accept: { 'application/json': ['.json'] } }];
+  if (window.showSaveFilePicker && !coarse && !framed) {
+    try { const fh = await window.showSaveFilePicker({ suggestedName: name, types }); const w = await fh.createWritable(); await w.write(blob); await w.close(); $('msg').textContent = okMsg; return 'ok'; }
+    catch (e) { if (e.name === 'AbortError') { $('msg').textContent = 'Enregistrement annulé.'; return 'cancel'; } }
+  }
+  if (canShareFiles && coarse && !framed) {
+    const f = new File([blob], name, { type: blob.type });
+    try { if (navigator.canShare({ files: [f] })) { await navigator.share({ files: [f] }); $('msg').textContent = 'Choisissez « Enregistrer dans Fichiers » pour choisir le dossier (iCloud Drive, OneDrive…).'; return 'ok'; } }
+    catch (e) { if (e.name === 'AbortError') { $('msg').textContent = 'Enregistrement annulé.'; return 'cancel'; } }
+  }
+  await saveFile(name, blob, okMsg + (window.showSaveFilePicker ? '' : ' (dossier Téléchargements).')); return 'ok';
+}
+$('pdf').addEventListener('click', () => { const b = makePdf(); if (b) saveAs(fname(), b, 'pdf', `PDF enregistré : ${fname()} (${Math.round(b.size / 1024)} Ko).`); });
 const ascii = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\x20-\x7e]/g, '_').replace(/"/g, '');
 const u8b64 = u => { let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
 const wrap76 = t => t.replace(/.{1,76}/g, '$&\r\n');
@@ -602,7 +631,8 @@ $('ios').addEventListener('click', async () => {
   await saveFile(fname(), b, (c ? 'Texte du mail copié. ' : 'Copie bloquée : utilisez « Copier le mail ». ') + `PDF enregistré : ${fname()}.`);
   $('iosSteps').hidden = false; $('iosSteps').scrollIntoView({ behavior: 'smooth', block: 'center' }); markSent();
 });
-$('mail').addEventListener('click', () => { setTimeout(markSent, 500); });
+$('mailBtn').addEventListener('click', () => { const o = $('mailApps').hidden; $('mailApps').hidden = !o; $('mailBtn').setAttribute('aria-expanded', String(o)); if (o) $('mailApps').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); });
+$('mailLinks').addEventListener('click', e => { if (e.target.closest('a')) setTimeout(markSent, 500); });
 function copySync(t) {
   const ta = document.createElement('textarea'); ta.value = t;
   ta.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;font-size:16px;border:0;padding:0';

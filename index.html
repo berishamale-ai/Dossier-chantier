@@ -130,9 +130,14 @@
     <button id="share" hidden>Partager avec le PDF joint<small>Partager → Outlook : objet, texte et PDF</small></button>
     <button id="ios" hidden>Envoyer via Outlook (iPhone)<small>mail copié + PDF enregistré + Outlook</small></button>
     <button id="eml">Ouvrir dans Outlook avec le PDF joint<small>PC : ouvrez le fichier .eml téléchargé</small></button>
-    <a id="mail" class="btn sec" href="#">Ouvrir la boîte mail<small>texte seul, PDF à joindre</small></a>
+    <button id="mailBtn" class="sec" aria-expanded="false" aria-controls="mailApps">Ouvrir la boîte mail ▾<small>choisir l'application : texte seul, PDF à joindre</small></button>
     <button id="copy" class="sec">Copier le mail<small>objet + texte</small></button>
-    <button id="pdf" class="sec">Télécharger le PDF<small>pour le joindre ou l'archiver</small></button>
+    <button id="pdf" class="sec">Enregistrer le PDF<small>choisir l'emplacement (Fichiers, OneDrive, dossier…)</small></button>
+  </div>
+  <div id="mailApps" class="mailapps" hidden>
+    <p class="note" style="margin:0 0 8px">Ouvrir le mail préparé (destinataire, objet, texte) dans :</p>
+    <div class="maillinks" id="mailLinks"></div>
+    <p class="note" style="margin-top:8px">Le PDF est à joindre ensuite (Enregistrer le PDF, puis trombone dans le mail).</p>
   </div>
   <div id="msg" role="status"></div>
   <div id="iosSteps" class="mailprev" hidden>
