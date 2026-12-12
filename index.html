@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dossier de chantier</title>
+<meta name="description" content="Rapport de chantier : travaux, photos commentées, signature du client, PDF et envoi par mail.">
+<meta name="theme-color" content="#41403f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Chantier">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/favicon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="jsErr" class="banner" hidden></div>
+<script>window.onerror=function(m,s,l,c){var e=document.getElementById('jsErr');if(e){e.hidden=false;e.textContent='Erreur : '+m+' (ligne '+l+':'+c+'). Faites une capture d\'écran et envoyez-la.'}};</script>
+<div id="updBar" class="banner" hidden><span>Nouvelle version disponible.</span><button id="updBtn" class="sec">Mettre à jour</button></div>
+<div id="installBar" class="banner" hidden><span>Installer l'app : touchez <b>Partager</b> puis <b>Sur l'écran d'accueil</b>.</span><button id="installX" class="sec">OK</button></div>
+
+<header><div class="wrap">
+  <div><h1 id="htitle">Dossier de chantier</h1><p id="hsub">Mes dossiers</p></div>
+  <button id="backBtn" hidden>‹ Mes dossiers</button>
+</div></header>
+
+<!-- ===== LISTE DES DOSSIERS ===== -->
+<main id="vList"><div class="wrap">
+  <div class="listtop">
+    <input id="search" type="search" placeholder="Rechercher (affaire, client, adresse)" aria-label="Rechercher un dossier">
+    <button id="newBtn">+ Nouveau dossier</button>
+  </div>
+  <div id="dlist"></div>
+  <p class="note" style="margin-top:16px">Les dossiers et photos sont enregistrés sur cet appareil. Archivez les PDF envoyés.</p>
+</div></main>
+
+<!-- ===== ÉDITEUR ===== -->
+<main id="vEdit" hidden>
+<div id="status"><div class="wrap"><span id="stLine"></span><span id="saved"></span></div></div>
+
+<section class="lk"><div class="wrap">
+  <h2><b>1</b>Chantier</h2>
+  <div class="two">
+    <div><label for="affaire">N° d'affaire</label><input id="affaire" placeholder="Ex. 26-1728"></div>
+    <div><label for="rapport">N° de rapport</label><input id="rapport" inputmode="numeric" placeholder="1"></div>
+    <div><label for="client">Client</label><input id="client" placeholder="Nom du client"></div>
+    <div><label for="date">Date</label><input id="date" type="date"></div>
+  </div>
+  <label for="adresse">Adresse du chantier</label><input id="adresse" placeholder="Rue, NPA, localité, étage">
+  <div class="two">
+    <div><label for="auteur">Établi par</label><input id="auteur" placeholder="Prénom Nom" autocomplete="name"></div>
+    <div><label for="entreprise">Entreprise</label><input id="entreprise" placeholder="Nom de l'entreprise" autocomplete="organization"></div>
+  </div>
+  <label for="email">E-mail (émetteur)</label><input id="email" type="text" inputmode="email" autocapitalize="off" spellcheck="false" placeholder="prenom.nom@entreprise.ch" autocomplete="email">
+  <p class="note">Nom, entreprise et e-mail sont repris dans les prochains dossiers.</p>
+</div></section>
+
+<section class="lk"><div class="wrap">
+  <h2><b>2</b>Travaux réalisés</h2>
+  <p class="note">Cochez ce qui a été fait. Ajoutez vos propres points sous chaque chapitre : ils restent pour les prochains dossiers.</p>
+  <div id="tasks"></div>
+  <label for="travaux">Autres travaux / précisions</label>
+  <textarea id="travaux" rows="3" placeholder="Ex. : découpe évier à fleur, joint teinté gris"></textarea>
+</div></section>
+
+<section class="lk"><div class="wrap">
+  <h2><b>3</b>Photos</h2>
+  <p class="note">Une photo, un statut, un commentaire court (où, quoi).</p>
+  <div class="add" id="addBox">
+    <label class="btn" for="cam" id="camBtn" style="margin:0">Prendre une photo</label>
+    <input id="cam" type="file" accept="image/*" capture="environment" class="vh">
+    <label class="btn sec" for="gal" style="margin:0">Ajouter des photos (galerie / fichiers)</label>
+    <input id="gal" type="file" accept="image/*" multiple class="vh">
+  </div>
+  <div id="camBox" hidden><div class="cb"><video id="vid" autoplay playsinline muted></video>
+    <div class="cbb"><button id="snap">Capturer</button><button id="camClose" class="sec">Terminer</button></div><p id="camInfo" class="note"></p></div></div>
+  <div id="drop">Sur PC : glissez vos photos ici, ou collez une image (Ctrl+V)</div>
+  <p id="camMsg" class="note" hidden style="color:var(--ko);font-weight:600"></p>
+  <div id="list"></div>
+</div></section>
+
+<section class="lk"><div class="wrap">
+  <h2><b>4</b>Réserves / remarques</h2>
+  <label for="reserves">Points ouverts, à corriger ou remarques (laisser vide si aucun)</label>
+  <textarea id="reserves" rows="4" placeholder="Ex. : joint à reprendre côté fenêtre"></textarea>
+  <label for="prochaine">Prochaine intervention (optionnel)</label>
+  <input id="prochaine" type="date">
+</div></section>
+
+<section><div class="wrap">
+  <h2><b>5</b>Signature du client</h2>
+  <div class="decl">Le client déclare avoir pris connaissance du présent rapport et en accepter le contenu.</div>
+  <label for="signom">Nom du signataire</label><input id="signom" autocomplete="off">
+  <label>Signature (au doigt)</label>
+  <div class="pad" id="pad"><canvas id="sig" aria-label="Zone de signature"></canvas><i></i><span id="sighint">Signer ici</span></div>
+  <div class="sigrow"><span id="sigok"></span><button id="sigclr" class="sec">Effacer la signature</button></div>
+  <div class="lockbox" id="lockBox">
+    <p id="lockTxt">Une fois signé, validez : le rapport est verrouillé et ne peut plus être modifié.</p>
+    <button id="lockBtn">Valider la signature et verrouiller</button>
+  </div>
+</div></section>
+
+<section style="border:0"><div class="wrap">
+  <h2><b>✓</b>Mail au client</h2>
+  <label for="dest">E-mail du client</label><input id="dest" type="text" inputmode="email" autocapitalize="off" spellcheck="false" placeholder="client@exemple.ch (coller une ou plusieurs adresses)">
+  <div class="mailprev">
+    <label for="subj" style="margin-top:0">Objet</label><input id="subj">
+    <label for="body">Texte du mail (modifiable)</label><textarea id="body" rows="13"></textarea>
+    <button id="regen" class="sec" style="margin-top:8px;min-height:40px;font-size:14px">Refaire le texte automatiquement</button>
+  </div>
+  <div class="acts">
+    <button id="share" hidden>Partager avec le PDF joint<small>menu Partager → Outlook / Mail</small></button>
+    <button id="ios" hidden>Envoyer via Outlook (iPhone)<small>mail copié + PDF enregistré + Outlook</small></button>
+    <button id="eml">Ouvrir dans Outlook avec le PDF joint<small>PC : ouvrez le fichier .eml téléchargé</small></button>
+    <a id="mail" class="btn sec" href="#">Ouvrir la boîte mail<small>texte seul, PDF à joindre</small></a>
+    <button id="copy" class="sec">Copier le mail<small>objet + texte</small></button>
+    <button id="pdf" class="sec">Télécharger le PDF<small>pour le joindre ou l'archiver</small></button>
+  </div>
+  <div id="msg" role="status"></div>
+  <div id="iosSteps" class="mailprev" hidden>
+    <b>Terminer l'envoi dans Outlook :</b>
+    <ol style="margin:8px 0 10px;padding-left:20px">
+      <li>Le texte du mail est copié et le PDF est enregistré.</li>
+      <li>Touchez « Ouvrir Outlook » : le mail s'ouvre avec destinataire et objet. Appui long dans le texte → <b>Coller</b> si besoin.</li>
+      <li>Dans Outlook : trombone → <b>Joindre un fichier</b> → <b>Fichiers</b> → <b>Téléchargements</b> → le PDF.</li>
+    </ol>
+    <a id="olk" class="btn" href="#">Ouvrir Outlook</a>
+  </div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:24px">
+    <button id="sentBtn" class="sec">Marquer comme envoyé</button>
+    <button id="dupBtn" class="sec">Nouveau rapport pour cette affaire</button>
+  </div>
+</div></section>
+<p class="foot" id="ver"></p>
+</main>
+
+<script src="lib/jspdf.umd.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
