@@ -1,6 +1,6 @@
 // Service worker : met l'application en cache pour l'utiliser hors connexion.
 // Changer VERSION à chaque mise à jour des fichiers pour que les appareils la reçoivent.
-const VERSION = 'chantier-v1.0.6';
+const VERSION = 'chantier-v1.0.7';
 const FILES = [
   './',
   './index.html',

@@ -1,7 +1,8 @@
 /* Dossier de chantier – application (PWA) */
 'use strict';
 {
-const VERSION = '1.0.6';
+const VERSION = '1.0.7';
+const ABSENT = 'Le client ou son représentant n\'était pas présent pour la signature. Le présent rapport lui est transmis pour information.';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad2 = n => String(n).padStart(2, '0');
@@ -441,6 +442,7 @@ function gen() {
   }
   b += res ? `\nRéserves / remarques :\n${res}\n` : `\nAucune réserve.\n`;
   if (D.prochaine) b += `\nProchaine intervention prévue le ${fdate(D.prochaine)}.\n`;
+  if (!D.clientPresent) b += `\n${ABSENT}\n`;
   const sig = [D.auteur, D.entreprise, D.email].map(s => (s || '').trim()).filter(Boolean);
   return b + `\nMeilleures salutations\n\n${sig.join('\n')}`;
 }
@@ -503,7 +505,12 @@ function build() {
   doc.setDrawColor(...AN); doc.setLineWidth(.3); doc.rect(M, y, 90, 40); doc.setFontSize(8); doc.setTextColor(130); doc.text('Signature', M + 2, y + 4); doc.setTextColor(40);
   if (D.sig) { let w = 86, h = w / (D.sigAr || 3.5); if (h > 34) { h = 34; w = h * (D.sigAr || 3.5); } doc.addImage(D.sig, D.sig.startsWith('data:image/png') ? 'PNG' : 'JPEG', M + 2, y + 5, w, h); }
   if (D.locked && D.hash) { doc.setFontSize(8); doc.setTextColor(120); doc.text('Empreinte du rapport signé : ' + D.hash, M + 96, y + 38); doc.setTextColor(40); }
-  } else if (D.locked && D.hash) { need(10); doc.setFontSize(8); doc.setTextColor(120); doc.text('Rapport validé le ' + D.lockAt + ' - empreinte ' + D.hash, M, y + 2); doc.setTextColor(40); }
+  } else {
+    need(30); title('Signature du client');
+    doc.setFillColor(248, 243, 236); const al = doc.splitTextToSize(clean(ABSENT), CW - 6); doc.rect(M, y - 4, CW, al.length * 5 + 5, 'F');
+    doc.setFontSize(10); doc.setFont('helvetica', 'italic'); doc.text(al, M + 3, y + 1.5); y += al.length * 5 + 6; doc.setFont('helvetica', 'normal');
+    if (D.locked && D.hash) { doc.setFontSize(8); doc.setTextColor(120); doc.text('Rapport validé le ' + D.lockAt + ' - empreinte ' + D.hash, M, y + 2); doc.setTextColor(40); }
+  }
   const n = doc.getNumberOfPages();
   for (let i = 1; i <= n; i++) {
     doc.setPage(i); doc.setFontSize(8); doc.setTextColor(125); doc.setFont('helvetica', 'normal');
