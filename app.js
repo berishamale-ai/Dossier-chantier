@@ -1,7 +1,7 @@
 /* Dossier de chantier – application (PWA) */
 'use strict';
 {
-const VERSION = '1.2.2';
+const VERSION = '1.2.3';
 const ABSENT = 'Le client ou son représentant n\'était pas présent pour la signature. Le présent rapport lui est transmis pour information.';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -652,100 +652,12 @@ $('copy').addEventListener('click', async () => {
   else { const b = $('body'); b.focus(); b.setSelectionRange(0, b.value.length); $('msg').textContent = 'Copie bloquée : le texte est sélectionné, touchez « Copier ».'; }
 });
 
-/* ---------- Outlook / Microsoft 365 (brouillon avec PDF joint) ---------- */
-const CFG = window.CHANTIER_CONFIG || {};
-const MS_ON = !!CFG.msClientId;
-const SCOPES = ['User.Read', 'Mail.ReadWrite'];
-let msalP = null;
-function loadMsal() {
-  if (msalP) return msalP;
-  msalP = new Promise((res, rej) => {
-    const go = async () => {
-      try {
-        const app = new window.msal.PublicClientApplication({
-          auth: { clientId: CFG.msClientId, authority: 'https://login.microsoftonline.com/common', redirectUri: location.origin + location.pathname, navigateToLoginRequestUrl: false },
-          cache: { cacheLocation: 'localStorage' }
-        });
-        await app.initialize(); res(app);
-      } catch (e) { msalP = null; rej(e); }
-    };
-    if (window.msal) { go(); return; }
-    const sc = document.createElement('script'); sc.src = 'lib/msal-browser.min.js'; sc.onload = go;
-    sc.onerror = () => { msalP = null; rej(new Error('connexion Microsoft indisponible (hors connexion ?)')); };
-    document.head.appendChild(sc);
-  });
-  return msalP;
-}
-async function msAccount() { const app = await loadMsal(); const a = app.getActiveAccount() || app.getAllAccounts()[0] || null; if (a) app.setActiveAccount(a); return a; }
-async function msToken() {
-  const app = await loadMsal(); const acc = await msAccount();
-  if (acc) { try { return (await app.acquireTokenSilent({ scopes: SCOPES, account: acc })).accessToken; } catch (e) {} }
-  ls.set('chantier-pending', { id: D.id, at: Date.now() }); await saveNow();
-  $('msg').textContent = 'Connexion à votre compte Microsoft…';
-  await app.acquireTokenRedirect({ scopes: SCOPES, account: acc || undefined, prompt: acc ? undefined : 'select_account' });
-  return null;
-}
-async function showAcc() {
-  if (!MS_ON) return;
-  try { const a = await msAccount(); $('msAcc').hidden = !a; if (a) $('msAcc').innerHTML = `Compte Outlook : ${esc(a.username)} · <a href="#" id="msOut">changer de compte</a>`; } catch (e) {}
-}
-document.addEventListener('click', async e => {
-  if (e.target.id !== 'msOut') return; e.preventDefault();
-  try { const app = await loadMsal(); const a = await msAccount(); if (a) await app.clearCache({ account: a }); } catch (er) {}
-  try { Object.keys(localStorage).filter(k => k.includes('login.windows.net') || k.startsWith('msal.')).forEach(k => localStorage.removeItem(k)); } catch (er) {}
-  $('msAcc').hidden = true; $('msg').textContent = 'Compte déconnecté : le prochain envoi demandera le compte.';
-});
-async function graph(tk, url, opt) {
-  const r = await fetch('https://graph.microsoft.com/v1.0' + url, { ...opt, headers: { Authorization: 'Bearer ' + tk, 'Content-Type': 'application/json', ...(opt && opt.headers) } });
-  if (!r.ok) { let m = ''; try { m = (await r.json()).error.message; } catch (e) {} const er = new Error(m || ('erreur ' + r.status)); er.status = r.status; throw er; }
-  return r.status === 204 ? null : r.json();
-}
-async function createDraft(resumed) {
-  if (!toList().length) { $('msg').textContent = 'Indiquez d\'abord l\'e-mail du client.'; $('dest').focus(); return; }
-  if (resumed) warned = true;
-  const b = makePdf(); if (!b) return;
-  if (!navigator.onLine) { $('msg').textContent = 'Pas de connexion internet : réessayez quand le réseau revient.'; return; }
-  $('olDone').hidden = true;
-  let tk;
-  try { tk = await msToken(); } catch (e) { $('msg').textContent = 'Connexion Microsoft impossible : ' + e.message; return; }
-  if (!tk) return;
-  ls.set('chantier-pending', null);
-  $('msg').textContent = 'Création du brouillon dans Outlook…';
-  try {
-    const name = fname(), pdf64 = u8b64(new Uint8Array(await b.arrayBuffer())), big = b.size > 2.8 * 1048576;
-    const m = { subject: D.subj, body: { contentType: 'Text', content: D.body }, toRecipients: toList().map(a => ({ emailAddress: { address: a } })) };
-    if (!big) m.attachments = [{ '@odata.type': '#microsoft.graph.fileAttachment', name, contentType: 'application/pdf', contentBytes: pdf64 }];
-    const msg = await graph(tk, '/me/messages', { method: 'POST', body: JSON.stringify(m) });
-    if (big) {
-      const ses = await graph(tk, `/me/messages/${msg.id}/attachments/createUploadSession`, { method: 'POST', body: JSON.stringify({ AttachmentItem: { attachmentType: 'file', name, size: b.size, contentType: 'application/pdf' } }) });
-      const CH = 3 * 1048576;
-      for (let a = 0; a < b.size; a += CH) {
-        const z = Math.min(b.size, a + CH);
-        const r = await fetch(ses.uploadUrl, { method: 'PUT', headers: { 'Content-Range': `bytes ${a}-${z - 1}/${b.size}`, 'Content-Type': 'application/octet-stream' }, body: b.slice(a, z) });
-        if (!r.ok) throw new Error('envoi du PDF interrompu (' + r.status + ')');
-        $('msg').textContent = `Envoi du PDF vers Outlook… ${Math.round(z / b.size * 100)} %`;
-      }
-    }
-    D.draftAt = nowTxt();
-    $('olOpen').href = coarse ? 'ms-outlook://' : (msg.webLink || 'https://outlook.office.com/mail/drafts');
-    if (!coarse) { $('olOpen').target = '_blank'; $('olOpen').rel = 'noopener'; }
-    $('olDone').hidden = false; $('olDone').scrollIntoView({ behavior: 'smooth', block: 'center' });
-    $('msg').textContent = `Brouillon prêt dans Outlook avec le PDF joint (${Math.round(b.size / 1024)} Ko).`;
-    await markSent(); showAcc();
-  } catch (e) {
-    if (e.status === 401) { ls.set('chantier-pending', null); $('msg').textContent = 'Session Microsoft expirée : touchez à nouveau « Préparer dans Outlook ».'; try { const app = await loadMsal(); const a = await msAccount(); if (a) await app.clearCache({ account: a }); } catch (er) {} return; }
-    if (e.status === 403) { $('msg').textContent = 'Votre compte refuse l\'accès aux mails pour cette app (autorisation à demander à l\'informaticien).'; return; }
-    $('msg').textContent = 'Brouillon non créé : ' + e.message;
-  }
-}
-$('olDraft').addEventListener('click', () => createDraft(false));
+const MS_ON = false;
 
 /* ---------- capacités de l'appareil ---------- */
 const canShareFiles = (() => { try { return !!(navigator.canShare && navigator.canShare({ files: [new File(['x'], 't.pdf', { type: 'application/pdf' })] })); } catch (e) { return false; } })();
 const framed = window.self !== window.top || !!(window.claude && window.claude.use);
 $('share').hidden = !(canShareFiles && !framed);
-$('olDraft').hidden = !(MS_ON && !framed);
-if (MS_ON) $('share').classList.remove('main');
 $('ios').hidden = !(isIOS && $('share').hidden);
 if (window.claude && window.claude.use) window.claude.use('downloads').then(d => { dl = d; }).catch(() => {});
 
@@ -768,20 +680,10 @@ window.addEventListener('pagehide', () => saveNow());
 /* démarrage */
 $('ver').textContent = 'Dossier de chantier · version ' + VERSION;
 (async () => {
-  if (!MS_ON) { ls.set('chantier-pending', null); try { Object.keys(localStorage).filter(k => k.startsWith('msal.') || k.includes('login.windows.net')).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
-  let pending = ls.get('chantier-pending', null);
-  if (pending && Date.now() - pending.at > 15 * 60000) { pending = null; ls.set('chantier-pending', null); }
-  const authBack = /[#&?](code|error)=/.test(location.hash + location.search);
-  if (MS_ON && (authBack || pending)) {
-    try { const app = await loadMsal(); const r = await app.handleRedirectPromise(); if (r && r.account) app.setActiveAccount(r.account); }
-    catch (e) { ls.set('chantier-pending', null); pending = null; setTimeout(() => { $('msg').textContent = 'Connexion Microsoft annulée ou refusée.'; }, 300); }
-    if (authBack) history.replaceState(null, '', location.pathname + (pending ? '#' + pending.id : ''));
-  }
-  const id = pending ? pending.id : location.hash.slice(1);
-  if (id && await dbGet(id).catch(() => null)) {
-    await openDossier(id);
-    if (pending && authBack) createDraft(true);
-  } else showList();
-  showAcc();
+  ls.set('chantier-pending', null);
+  try { Object.keys(localStorage).filter(k => k.startsWith('msal.') || k.includes('login.windows.net')).forEach(k => localStorage.removeItem(k)); } catch (e) {}
+  if (/[#&?](code|error)=/.test(location.hash + location.search)) history.replaceState(null, '', location.pathname);
+  const id = location.hash.slice(1);
+  if (id && await dbGet(id).catch(() => null)) openDossier(id); else showList();
 })();
 }

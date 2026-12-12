@@ -127,7 +127,6 @@
   </div>
   <button id="prevBtn" class="prev">Aperçu du rapport (PDF)</button>
   <div class="acts">
-    <button id="olDraft" class="main" hidden>Préparer dans Outlook (PDF joint)<small>destinataire, objet, texte et PDF – brouillon prêt à envoyer</small></button>
     <button id="share" class="main" hidden>Envoyer le rapport (PDF joint)<small>choisir Outlook, Mail, Gmail… : PDF joint, texte du mail copié</small></button>
     <button id="ios" hidden>Envoyer via Outlook (iPhone)<small>mail copié + PDF enregistré + Outlook</small></button>
     <button id="eml">Ouvrir dans Outlook avec le PDF joint<small>PC : ouvrez le fichier .eml téléchargé</small></button>
@@ -141,12 +140,6 @@
     <p class="note" style="margin-top:8px">Le PDF est à joindre ensuite (Enregistrer le PDF, puis trombone dans le mail).</p>
   </div>
   <div id="msg" role="status"></div>
-  <div id="olDone" class="mailprev" hidden>
-    <b>Brouillon créé dans Outlook</b>
-    <p class="note" style="margin:6px 0 10px">Ouvrez Outlook → dossier <b>Brouillons</b> → vérifiez le mail (destinataire, objet, texte, PDF joint) → <b>Envoyer</b>.</p>
-    <a id="olOpen" class="btn" href="#">Ouvrir Outlook</a>
-  </div>
-  <p id="msAcc" class="note" hidden></p>
   <div id="iosSteps" class="mailprev" hidden>
     <b>Terminer l'envoi dans Outlook :</b>
     <ol style="margin:8px 0 10px;padding-left:20px">
@@ -165,7 +158,6 @@
 <div id="pvBox" hidden><div class="pvbar"><b id="pvTitle">Aperçu</b><button id="pvClose" class="sec">Fermer</button></div><div id="pvPages"></div></div>
 </main>
 
-<script src="config.js"></script>
 <script src="lib/jspdf.umd.min.js"></script>
 <script src="app.js"></script>
 </body>
