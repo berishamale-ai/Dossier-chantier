@@ -1,7 +1,7 @@
 /* Dossier de chantier – application (PWA) */
 'use strict';
 {
-const VERSION = '1.0.4';
+const VERSION = '1.0.5';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad2 = n => String(n).padStart(2, '0');
@@ -554,8 +554,8 @@ $('share').addEventListener('click', async () => {
   let copied = copySync(D.body);
   try { if (navigator.clipboard) { navigator.clipboard.writeText(D.body).catch(() => {}); copied = true; } } catch (e) {}
   try {
-    await navigator.share({ files: [new File([b], fname(), { type: 'application/pdf' })], text: D.subj + '\n\n' + D.body });
-    $('msg').textContent = 'Mail préparé dans l\'application choisie : vérifiez le destinataire, puis Envoyer. (Texte aussi copié, au besoin.)'; markSent();
+    await navigator.share({ files: [new File([b], fname(), { type: 'application/pdf' })], text: D.subj });
+    $('msg').textContent = copied ? 'Dans Outlook : appui long dans le corps du mail → Coller (le texte est déjà copié). Vérifiez le destinataire, puis Envoyer.' : 'Dans Outlook : collez le texte du mail (bouton « Copier le mail »).'; markSent();
   } catch (e) { if (e.name !== 'AbortError') $('msg').textContent = 'Partage impossible ici : utilisez « Télécharger le PDF ».'; }
 });
 $('ios').addEventListener('click', async () => {
