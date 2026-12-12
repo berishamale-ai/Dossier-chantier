@@ -1,7 +1,7 @@
 /* Dossier de chantier – application (PWA) */
 'use strict';
 {
-const VERSION = '1.0.8';
+const VERSION = '1.0.9';
 const ABSENT = 'Le client ou son représentant n\'était pas présent pour la signature. Le présent rapport lui est transmis pour information.';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -409,8 +409,8 @@ function applyLock() {
   $('pad').classList.toggle('locked', L);
   const P = !!D.clientPresent;
   $('lockTxt').textContent = L
-    ? (P ? `Rapport verrouillé (signé le ${D.sigAt}). Empreinte ${D.hash || '-'}. Pour corriger, déverrouillez : la signature sera effacée.`
-         : `Rapport verrouillé le ${D.lockAt || ''} (sans signature du client). Empreinte ${D.hash || '-'}. Pour corriger, déverrouillez.`)
+    ? (P ? `Rapport verrouillé (signé le ${D.sigAt}). Pour corriger, déverrouillez : la signature sera effacée.`
+         : `Rapport verrouillé le ${D.lockAt || ''} (sans signature du client). Pour corriger, déverrouillez.`)
     : (P ? 'Une fois signé, validez : le rapport est verrouillé et ne peut plus être modifié.' : 'Client absent : validez pour verrouiller le rapport sans signature.');
   const b = $('lockBtn'); b.textContent = L ? (P ? 'Déverrouiller (annule la signature)' : 'Déverrouiller le rapport') : (P ? 'Valider la signature et verrouiller' : 'Valider et verrouiller le rapport');
   b.classList.toggle('sec', L); b.classList.toggle('danger', L); b.dataset.ok = '';
@@ -504,12 +504,11 @@ function build() {
   doc.setFont('helvetica', 'bold'); doc.text('Date :', M, y); doc.setFont('helvetica', 'normal'); doc.text(D.sig ? D.sigAt : '', M + 22, y); y += 5;
   doc.setDrawColor(...AN); doc.setLineWidth(.3); doc.rect(M, y, 90, 40); doc.setFontSize(8); doc.setTextColor(130); doc.text('Signature', M + 2, y + 4); doc.setTextColor(40);
   if (D.sig) { let w = 86, h = w / (D.sigAr || 3.5); if (h > 34) { h = 34; w = h * (D.sigAr || 3.5); } doc.addImage(D.sig, D.sig.startsWith('data:image/png') ? 'PNG' : 'JPEG', M + 2, y + 5, w, h); }
-  if (D.locked && D.hash) { doc.setFontSize(8); doc.setTextColor(120); doc.text('Empreinte du rapport signé : ' + D.hash, M + 96, y + 38); doc.setTextColor(40); }
   } else {
     need(30); title('Signature du client');
     doc.setFillColor(248, 243, 236); const al = doc.splitTextToSize(clean(ABSENT), CW - 6); doc.rect(M, y - 4, CW, al.length * 5 + 5, 'F');
     doc.setFontSize(10); doc.setFont('helvetica', 'italic'); doc.text(al, M + 3, y + 1.5); y += al.length * 5 + 6; doc.setFont('helvetica', 'normal');
-    if (D.locked && D.hash) { doc.setFontSize(8); doc.setTextColor(120); doc.text('Rapport validé le ' + D.lockAt + ' - empreinte ' + D.hash, M, y + 2); doc.setTextColor(40); }
+    if (D.locked) { doc.setFontSize(8); doc.setTextColor(120); doc.text('Rapport validé le ' + D.lockAt, M, y + 2); doc.setTextColor(40); }
   }
   const n = doc.getNumberOfPages();
   for (let i = 1; i <= n; i++) {
