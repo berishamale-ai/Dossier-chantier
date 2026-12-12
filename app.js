@@ -1,7 +1,7 @@
 /* Dossier de chantier – application (PWA) */
 'use strict';
 {
-const VERSION = '1.0.1';
+const VERSION = '1.0.2';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad2 = n => String(n).padStart(2, '0');
@@ -125,6 +125,7 @@ async function renderList() {
       ${d.adresse ? `<div class="meta">${esc(d.adresse)}</div>` : ''}
       <div class="acts2"><button data-open="${esc(d.id)}">Ouvrir</button><button class="sec" data-dup="${esc(d.id)}">Nouveau rapport</button><button class="sec danger" data-del="${esc(d.id)}">Supprimer</button></div></div>`;
   }).join('') : `<div class="empty">${q ? 'Aucun dossier trouvé.' : 'Aucun dossier. Touchez « + Nouveau dossier ».'}</div>`;
+  backupInfo(all.length);
 }
 $('search').addEventListener('input', renderList);
 $('newBtn').addEventListener('click', async () => { const d = newDossier(); await dbPut(d); openDossier(d.id); });
@@ -148,6 +149,64 @@ async function reportNo(affaire, selfId) {
   const nums = all.filter(x => x.id !== selfId && (x.affaire || '').trim().toLowerCase() === affaire.trim().toLowerCase()).map(x => parseInt(x.rapport, 10) || 0);
   return (nums.length ? Math.max(...nums) : 0) + 1;
 }
+
+/* ---------- sauvegarde ---------- */
+const BK_DAYS = 30;
+function backupInfo(n) {
+  const last = ls.get('chantier-lastbackup', 0);
+  const days = last ? Math.floor((Date.now() - last) / 86400000) : null;
+  $('bkInfo').textContent = last ? `Dernière sauvegarde : ${new Date(last).toLocaleDateString('fr-CH')} (il y a ${days} jour${days > 1 ? 's' : ''}).` : 'Aucune sauvegarde faite sur cet appareil.';
+  const warn = n > 0 && (!last || days >= BK_DAYS);
+  $('bkWarn').hidden = !warn;
+  if (warn) $('bkWarnTxt').textContent = last ? `Dernière sauvegarde il y a ${days} jours : pensez à sauvegarder vos ${n} dossier(s).` : `Vos ${n} dossier(s) ne sont pas encore sauvegardés.`;
+}
+async function exportBackup() {
+  const all = await dbAll();
+  if (!all.length) { $('bkMsg').textContent = 'Aucun dossier à sauvegarder.'; return; }
+  const data = { app: 'dossier-chantier', format: 1, version: VERSION, exported: new Date().toISOString(), me, tpl: TPL, dossiers: all };
+  const name = `Sauvegarde chantier ${fdate(today())}.json`;
+  const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
+  const mb = (blob.size / 1048576).toFixed(1);
+  const file = new File([blob], name, { type: 'application/json' });
+  let done = false;
+  if (canShareFiles && !framed && coarse) {
+    try { if (navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: name }); done = true; } }
+    catch (e) { if (e.name === 'AbortError') { $('bkMsg').textContent = 'Sauvegarde annulée.'; return; } }
+  }
+  if (!done) {
+    if (dl) { try { await dl.save({ filename: name, data: blob }); } catch (e) { $('bkMsg').textContent = 'Enregistrement annulé.'; return; } }
+    else { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
+  }
+  ls.set('chantier-lastbackup', Date.now());
+  $('bkMsg').textContent = `Sauvegarde créée : ${all.length} dossier(s), ${mb} Mo.${coarse ? ' Choisissez « Enregistrer dans Fichiers » (iCloud Drive ou OneDrive).' : ''}`;
+  backupInfo(all.length);
+}
+async function importBackup(file) {
+  $('bkMsg').textContent = 'Lecture de la sauvegarde…';
+  let data;
+  try { data = JSON.parse(await file.text()); } catch (e) { $('bkMsg').textContent = 'Fichier illisible : ce n\'est pas une sauvegarde de l\'app.'; return; }
+  if (!data || data.app !== 'dossier-chantier' || !Array.isArray(data.dossiers)) { $('bkMsg').textContent = 'Ce fichier n\'est pas une sauvegarde « Dossier de chantier ».'; return; }
+  const cur = new Map((await dbAll()).map(d => [d.id, d]));
+  let added = 0, updated = 0, same = 0;
+  for (const d of data.dossiers) {
+    if (!d || !d.id || !Array.isArray(d.photos)) continue;
+    const old = cur.get(d.id);
+    const fixed = { ...newDossier(), ...d };
+    if (!old) { await dbPut(fixed); added++; }
+    else if ((d.updated || 0) > (old.updated || 0)) { await dbPut(fixed); updated++; }
+    else same++;
+  }
+  if (data.tpl && typeof data.tpl === 'object') {
+    for (const [g, l] of Object.entries(data.tpl)) if (Array.isArray(l)) TPL[g] = [...new Set([...(TPL[g] || []), ...l])];
+    ls.set('chantier-tpl', TPL);
+  }
+  if (data.me && !me.auteur) { me = { ...data.me, ...Object.fromEntries(Object.entries(me).filter(([, v]) => v)) }; ls.set('chantier-me', me); }
+  $('bkMsg').textContent = `Sauvegarde importée : ${added} ajouté(s), ${updated} mis à jour, ${same} déjà présent(s).`;
+  renderList();
+}
+$('bkExp').addEventListener('click', exportBackup);
+$('bkWarnBtn').addEventListener('click', exportBackup);
+$('bkFile').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) importBackup(f); });
 
 /* ---------- formulaire ---------- */
 function fill() {

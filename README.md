@@ -26,6 +26,12 @@ Sur PC (Chrome / Edge) : icône d'installation dans la barre d'adresse.
 2. Dans `sw.js`, augmenter le numéro `VERSION` (ex. `chantier-v1.0.1`).
 3. Les appareils affichent « Nouvelle version disponible → Mettre à jour ».
 
+## Sauvegarde de l'historique
+
+Dans « Mes dossiers » → **Exporter une sauvegarde** : un fichier `.json` avec tous les dossiers, photos et points de contrôle personnels.
+À ranger dans iCloud Drive, OneDrive ou par mail. **Importer une sauvegarde** sur un nouvel appareil pour tout retrouver (les dossiers déjà présents ne sont pas dupliqués).
+Un rappel s'affiche si la dernière sauvegarde date de plus de 30 jours.
+
 ## À savoir
 
 - Les dossiers sont enregistrés **sur l'appareil** (pas de serveur). Archiver les PDF envoyés.

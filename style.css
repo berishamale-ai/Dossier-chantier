@@ -113,3 +113,12 @@ section h2 b{flex:none;width:30px;height:30px;border-radius:50%;background:var(-
 
 #sentBtn.done{background:#e3e1de!important;color:#6b6762!important;border:1px solid #cfcac3!important}
 @media (prefers-color-scheme:dark){#sentBtn.done{background:#2e2c2a!important;color:#9a948c!important;border-color:#3a3734!important}}
+
+.bkbox{margin-top:26px;padding:16px;border:1px solid var(--line);border-radius:8px;background:var(--zone)}
+.bkbox h2{font-size:19px;color:var(--br)}
+.bkacts{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.bkacts>*{flex:1 1 200px}
+.bkmsg{font-size:14px;font-weight:600;margin:8px 0 0;min-height:1.2em}
+.bkwarn{margin-top:14px;padding:12px 14px;border-radius:8px;background:#fff4e0;border:1px solid #e8c98a;color:#6b4a12;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;font-size:14px;font-weight:600}
+.bkwarn button{min-height:40px;padding:6px 14px;font-size:14px}
+@media (prefers-color-scheme:dark){.bkwarn{background:#3a2e1a;border-color:#6b5428;color:#f0d9a8}}

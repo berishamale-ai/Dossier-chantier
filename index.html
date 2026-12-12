@@ -33,7 +33,18 @@
     <button id="newBtn">+ Nouveau dossier</button>
   </div>
   <div id="dlist"></div>
-  <p class="note" style="margin-top:16px">Les dossiers et photos sont enregistrés sur cet appareil. Archivez les PDF envoyés.</p>
+  <div id="bkWarn" class="bkwarn" hidden><span id="bkWarnTxt"></span><button id="bkWarnBtn">Sauvegarder</button></div>
+  <div class="bkbox">
+    <h2>Sauvegarde</h2>
+    <p class="note">Les dossiers et photos sont enregistrés sur cet appareil. Exportez une sauvegarde (iCloud Drive, OneDrive ou par mail) pour garder l'historique en cas de changement de téléphone ou de suppression de l'app.</p>
+    <div class="bkacts">
+      <button id="bkExp">Exporter une sauvegarde</button>
+      <label class="btn sec" for="bkFile" style="margin:0">Importer une sauvegarde</label>
+      <input id="bkFile" type="file" accept=".json,application/json" class="vh">
+    </div>
+    <p id="bkInfo" class="note"></p>
+    <p id="bkMsg" class="bkmsg" role="status"></p>
+  </div>
 </div></main>
 
 <!-- ===== ÉDITEUR ===== -->
