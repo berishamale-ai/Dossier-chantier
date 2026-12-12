@@ -102,11 +102,15 @@
 
 <section><div class="wrap">
   <h2><b>5</b>Signature du client</h2>
+  <label class="pres"><input type="checkbox" id="present"> Client présent pour la signature</label>
+  <p class="note" id="presNote">Sans coche : pas de signature ni de mention d'accord du client dans le rapport.</p>
+  <div id="sigArea" hidden>
   <div class="decl">Le client déclare avoir pris connaissance du présent rapport et en accepter le contenu.</div>
   <label for="signom">Nom du signataire</label><input id="signom" autocomplete="off">
   <label>Signature (au doigt)</label>
   <div class="pad" id="pad"><canvas id="sig" aria-label="Zone de signature"></canvas><i></i><span id="sighint">Signer ici</span></div>
   <div class="sigrow"><span id="sigok"></span><button id="sigclr" class="sec">Effacer la signature</button></div>
+  </div>
   <div class="lockbox" id="lockBox">
     <p id="lockTxt">Une fois signé, validez : le rapport est verrouillé et ne peut plus être modifié.</p>
     <button id="lockBtn">Valider la signature et verrouiller</button>
@@ -122,7 +126,7 @@
     <button id="regen" class="sec" style="margin-top:8px;min-height:40px;font-size:14px">Refaire le texte automatiquement</button>
   </div>
   <div class="acts">
-    <button id="share" hidden>Partager avec le PDF joint<small>menu Partager → Outlook / Mail</small></button>
+    <button id="share" hidden>Partager avec le PDF joint<small>Partager → Outlook : objet rempli, texte à coller</small></button>
     <button id="ios" hidden>Envoyer via Outlook (iPhone)<small>mail copié + PDF enregistré + Outlook</small></button>
     <button id="eml">Ouvrir dans Outlook avec le PDF joint<small>PC : ouvrez le fichier .eml téléchargé</small></button>
     <a id="mail" class="btn sec" href="#">Ouvrir la boîte mail<small>texte seul, PDF à joindre</small></a>
@@ -134,7 +138,7 @@
     <b>Terminer l'envoi dans Outlook :</b>
     <ol style="margin:8px 0 10px;padding-left:20px">
       <li>Le texte du mail est copié et le PDF est enregistré.</li>
-      <li>Touchez « Ouvrir Outlook » : le mail s'ouvre avec destinataire et objet. Appui long dans le texte → <b>Coller</b> si besoin.</li>
+      <li>Touchez « Ouvrir Outlook » : le mail s'ouvre avec destinataire et objet. Appui long dans le corps du mail → <b>Coller</b>.</li>
       <li>Dans Outlook : trombone → <b>Joindre un fichier</b> → <b>Fichiers</b> → <b>Téléchargements</b> → le PDF.</li>
     </ol>
     <a id="olk" class="btn" href="#">Ouvrir Outlook</a>

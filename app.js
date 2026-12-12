@@ -1,7 +1,7 @@
 /* Dossier de chantier – application (PWA) */
 'use strict';
 {
-const VERSION = '1.0.2';
+const VERSION = '1.0.3';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad2 = n => String(n).padStart(2, '0');
@@ -21,7 +21,7 @@ const TASKS = [
   ['Fin de chantier', ['Nettoyage et évacuation des déchets', "Explications d'entretien au client", 'Remise des notices et garanties']]
 ];
 const ST = { 'Conforme': [30,138,60], 'Défaut': [198,40,40], 'Information': [90,106,138] };
-const STATUS = { brouillon: 'Brouillon', signe: 'Signé', envoye: 'Envoyé' };
+const STATUS = { brouillon: 'Brouillon', signe: 'Validé', envoye: 'Envoyé' };
 const F = ['affaire','rapport','client','adresse','date','auteur','entreprise','email','travaux','reserves','prochaine','signom','dest','subj','body'];
 const ME = ['auteur','entreprise','email'];
 const LOCKED_OK = ['dest','subj','body'];   // champs modifiables après verrouillage
@@ -69,7 +69,7 @@ function newDossier(base) {
     affaire: '', rapport: '', rapportAuto: true, client: '', adresse: '', date: today(),
     auteur: me.auteur || '', entreprise: me.entreprise || '', email: me.email || '',
     tasks: [], travaux: '', reserves: '', prochaine: '', photos: [],
-    signom: '', sig: null, sigAr: 0, sigAt: '', hash: '', sentAt: '',
+    clientPresent: false, signom: '', sig: null, sigAr: 0, sigAt: '', hash: '', sentAt: '',
     dest: '', subj: '', body: '', edited: false, ...(base || {})
   };
 }
@@ -102,6 +102,7 @@ async function openDossier(id) {
   const d = await dbGet(id);
   if (!d) { showList(); return; }
   D = d; warned = false;
+  if (D.clientPresent === undefined) D.clientPresent = !!D.sig;
   $('vList').hidden = true; $('vEdit').hidden = false; $('backBtn').hidden = false;
   if (location.hash !== '#' + id) history.replaceState(null, '', '#' + id);
   fill(); renderPhotos(); drawSig(); applyLock(); scrollTo(0, 0);
@@ -211,6 +212,7 @@ $('bkFile').addEventListener('change', e => { const f = e.target.files[0]; e.tar
 /* ---------- formulaire ---------- */
 function fill() {
   F.forEach(k => { $(k).value = D[k] || ''; });
+  $('present').checked = !!D.clientPresent; $('sigArea').hidden = !D.clientPresent;
   renderTasks(); auto(); statusLine();
 }
 F.forEach(k => $(k).addEventListener('input', async () => {
@@ -249,7 +251,7 @@ function statusLine() {
   if (!D) return;
   sentBtn();
   const st = D.status === 'envoye' ? 'envoye' : D.status === 'signe' ? 'signe' : 'brouillon';
-  $('stLine').innerHTML = `<span class="chip ${st}">${STATUS[st]}</span> ${D.locked ? 'Verrouillé – signé le ' + esc(D.sigAt) : 'En cours de saisie'}${D.sentAt ? ' · envoyé le ' + esc(D.sentAt) : ''}`;
+  $('stLine').innerHTML = `<span class="chip ${st}">${STATUS[st]}</span> ${D.locked ? (D.clientPresent ? 'Verrouillé – signé le ' + esc(D.sigAt) : 'Verrouillé le ' + esc(D.lockAt || '')) : 'En cours de saisie'}${D.sentAt ? ' · envoyé le ' + esc(D.sentAt) : ''}`;
   $('hsub').textContent = [D.affaire ? 'Affaire ' + D.affaire : 'Nouveau dossier', D.rapport ? 'rapport ' + D.rapport : ''].filter(Boolean).join(' · ');
 }
 
@@ -382,10 +384,17 @@ cv.addEventListener('pointerup', endStroke); cv.addEventListener('pointercancel'
 ['touchstart', 'touchmove'].forEach(k => cv.addEventListener(k, e => e.preventDefault(), { passive: false }));
 $('sigclr').addEventListener('click', () => { if (!D || D.locked) return; D.sig = null; D.sigAt = ''; drawSig(); auto(); scheduleSave(); });
 
+$('present').addEventListener('change', () => {
+  if (!D || D.locked) { $('present').checked = !!(D && D.clientPresent); return; }
+  D.clientPresent = $('present').checked; $('sigArea').hidden = !D.clientPresent;
+  if (!D.clientPresent) { D.sig = null; D.sigAt = ''; drawSig(); }
+  applyLock(); auto(); scheduleSave();
+});
+
 /* ---------- verrouillage ---------- */
 async function contentHash(d) {
   try {
-    const data = JSON.stringify([d.affaire, d.rapport, d.client, d.adresse, d.date, d.auteur, d.entreprise, d.tasks, d.travaux, d.reserves, d.prochaine, d.photos.map(p => [p.src.length, p.src.slice(-64), p.s, p.c]), d.signom, d.sig, d.sigAt]);
+    const data = JSON.stringify([d.affaire, d.rapport, d.client, d.adresse, d.date, d.auteur, d.entreprise, d.tasks, d.travaux, d.reserves, d.prochaine, d.photos.map(p => [p.src.length, p.src.slice(-64), p.s, p.c]), d.clientPresent, d.signom, d.sig, d.sigAt]);
     const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(data));
     return [...new Uint8Array(buf)].slice(0, 6).map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
   } catch (e) { return ''; }
@@ -394,23 +403,25 @@ function applyLock() {
   if (!D) return;
   const L = D.locked;
   document.querySelectorAll('.lk input, .lk textarea, .lk select, .lk button').forEach(el => { el.disabled = L; });
-  $('signom').disabled = L; $('sigclr').disabled = L;
+  $('signom').disabled = L; $('sigclr').disabled = L; $('present').disabled = L;
   $('addBox').hidden = L; $('drop').hidden = L;
   $('pad').classList.toggle('locked', L);
+  const P = !!D.clientPresent;
   $('lockTxt').textContent = L
-    ? `Rapport verrouillé (signé le ${D.sigAt}). Empreinte ${D.hash || '-'}. Pour corriger, déverrouillez : la signature sera effacée.`
-    : 'Une fois signé, validez : le rapport est verrouillé et ne peut plus être modifié.';
-  const b = $('lockBtn'); b.textContent = L ? 'Déverrouiller (annule la signature)' : 'Valider la signature et verrouiller';
+    ? (P ? `Rapport verrouillé (signé le ${D.sigAt}). Empreinte ${D.hash || '-'}. Pour corriger, déverrouillez : la signature sera effacée.`
+         : `Rapport verrouillé le ${D.lockAt || ''} (sans signature du client). Empreinte ${D.hash || '-'}. Pour corriger, déverrouillez.`)
+    : (P ? 'Une fois signé, validez : le rapport est verrouillé et ne peut plus être modifié.' : 'Client absent : validez pour verrouiller le rapport sans signature.');
+  const b = $('lockBtn'); b.textContent = L ? (P ? 'Déverrouiller (annule la signature)' : 'Déverrouiller le rapport') : (P ? 'Valider la signature et verrouiller' : 'Valider et verrouiller le rapport');
   b.classList.toggle('sec', L); b.classList.toggle('danger', L); b.dataset.ok = '';
 }
 $('lockBtn').addEventListener('click', async () => {
   const b = $('lockBtn');
   if (!D.locked) {
-    if (!D.sig) { $('msg').textContent = ''; $('lockTxt').textContent = 'Faites d\'abord signer le client dans le cadre ci-dessus.'; return; }
-    if (!D.signom.trim() && b.dataset.ok !== '1') { b.dataset.ok = '1'; $('lockTxt').textContent = 'Le nom du signataire est vide. Touchez à nouveau pour verrouiller quand même.'; return; }
-    D.locked = true; D.status = D.status === 'envoye' ? 'envoye' : 'signe'; D.hash = await contentHash(D);
+    if (D.clientPresent && !D.sig) { $('lockTxt').textContent = 'Faites d\'abord signer le client dans le cadre ci-dessus.'; return; }
+    if (D.clientPresent && !D.signom.trim() && b.dataset.ok !== '1') { b.dataset.ok = '1'; $('lockTxt').textContent = 'Le nom du signataire est vide. Touchez à nouveau pour verrouiller quand même.'; return; }
+    D.locked = true; D.lockAt = nowTxt(); D.status = D.status === 'envoye' ? 'envoye' : 'signe'; D.hash = await contentHash(D);
   } else {
-    if (b.dataset.ok !== '1') { b.dataset.ok = '1'; b.textContent = 'Confirmer : effacer la signature et déverrouiller'; return; }
+    if (b.dataset.ok !== '1') { b.dataset.ok = '1'; b.textContent = D.clientPresent ? 'Confirmer : effacer la signature et déverrouiller' : 'Confirmer le déverrouillage'; return; }
     D.locked = false; D.sig = null; D.sigAt = ''; D.hash = ''; D.status = 'brouillon'; D.sentAt = ''; drawSig();
   }
   applyLock(); statusLine(); auto(); await saveNow();
@@ -421,7 +432,7 @@ const refTxt = () => [D.affaire ? 'affaire ' + D.affaire : '', D.rapport ? 'rapp
 const subject = () => `Dossier de chantier${refTxt() ? ' - ' + refTxt() : ''} du ${fdate(D.date)}${D.client ? ' - ' + D.client : ''}`;
 function gen() {
   const res = (D.reserves || '').trim();
-  let b = `Bonjour,\n\nVous trouverez ci-joint le dossier de chantier${refTxt() ? ` (${refTxt()})` : ''} du ${fdate(D.date)}${D.adresse ? ` (${D.adresse})` : ''}, ${D.sig ? `signé${D.signom ? ' par ' + D.signom : ''} pour prise de connaissance et accord` : 'pour prise de connaissance'}.\n`;
+  let b = `Bonjour,\n\nVous trouverez ci-joint le dossier de chantier${refTxt() ? ` (${refTxt()})` : ''} du ${fdate(D.date)}${D.adresse ? ` (${D.adresse})` : ''}, ${D.clientPresent && D.sig ? `signé${D.signom ? ' par ' + D.signom : ''} pour prise de connaissance et accord` : 'pour information'}.\n`;
   const tr = [...D.tasks.map(t => '- ' + t), ...(D.travaux.trim() ? ['- ' + D.travaux.trim()] : [])];
   if (tr.length) b += `\nTravaux réalisés :\n${tr.join('\n')}\n`;
   if (D.photos.length) {
@@ -436,7 +447,7 @@ function gen() {
 const toList = () => (D.dest || '').split(/[,;\s]+/).filter(Boolean);
 function upd() {
   $('mail').href = `mailto:${toList().map(a => encodeURIComponent(a).replace(/%40/g, '@')).join(',')}?subject=${encodeURIComponent(D.subj)}&body=${encodeURIComponent(D.body)}`;
-  $('olk').href = `ms-outlook://compose?to=${encodeURIComponent(toList().join(','))}&subject=${encodeURIComponent(D.subj || '')}&body=${encodeURIComponent(D.body || '')}`;
+  $('olk').href = `ms-outlook://compose?to=${encodeURIComponent(toList().join(','))}&subject=${encodeURIComponent(D.subj || '')}`;
 }
 function auto() { if (!D) return; if (!D.edited) { D.subj = subject(); D.body = gen(); $('subj').value = D.subj; $('body').value = D.body; } upd(); }
 
@@ -449,7 +460,7 @@ function build() {
     doc.setFillColor(...AN); doc.rect(0, 0, W, 24, 'F'); doc.setFillColor(...SA); doc.rect(0, 24, W, 1.6, 'F');
     doc.setTextColor(255); doc.setFont('times', 'bold'); doc.setFontSize(18); doc.text('Dossier de chantier', M, 12);
     doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(217, 205, 187); doc.text(doc.splitTextToSize(clean(ref), 120)[0] || '', M, 19);
-    doc.text(fdate(D.date), W - M, 12, { align: 'right' }); if (D.locked) doc.text('Signé - verrouillé', W - M, 19, { align: 'right' });
+    doc.text(fdate(D.date), W - M, 12, { align: 'right' }); if (D.locked) doc.text(D.clientPresent ? 'Signé - verrouillé' : 'Validé - verrouillé', W - M, 19, { align: 'right' });
     doc.setTextColor(40); y = 36;
   };
   const need = h => { if (y + h > 278) { doc.addPage(); head(); } };
@@ -483,6 +494,7 @@ function build() {
     doc.setFillColor(...col); doc.roundedRect(M + 18, y - 3.9, tw, 5.4, 1.2, 1.2, 'F'); doc.setTextColor(255); doc.text(p.s || 'Information', M + 21, y); doc.setFontSize(10); doc.setTextColor(40); y += 3;
     doc.addImage(p.src, 'JPEG', M, y, w, h); y += h + 5; doc.setFont('helvetica', 'normal'); if (cl.length) { doc.text(cl, M, y); y += cl.length * 5; } y += 6;
   });
+  if (D.clientPresent) {
   need(78); title('Prise de connaissance et accord du client');
   doc.setFillColor(248, 243, 236); doc.rect(M, y - 4, CW, 10, 'F'); doc.setFontSize(10); doc.setFont('helvetica', 'italic');
   doc.text('Le client déclare avoir pris connaissance du présent rapport et en accepter le contenu.', M + 3, y + 2); y += 14;
@@ -491,6 +503,7 @@ function build() {
   doc.setDrawColor(...AN); doc.setLineWidth(.3); doc.rect(M, y, 90, 40); doc.setFontSize(8); doc.setTextColor(130); doc.text('Signature', M + 2, y + 4); doc.setTextColor(40);
   if (D.sig) { let w = 86, h = w / (D.sigAr || 3.5); if (h > 34) { h = 34; w = h * (D.sigAr || 3.5); } doc.addImage(D.sig, D.sig.startsWith('data:image/png') ? 'PNG' : 'JPEG', M + 2, y + 5, w, h); }
   if (D.locked && D.hash) { doc.setFontSize(8); doc.setTextColor(120); doc.text('Empreinte du rapport signé : ' + D.hash, M + 96, y + 38); doc.setTextColor(40); }
+  } else if (D.locked && D.hash) { need(10); doc.setFontSize(8); doc.setTextColor(120); doc.text('Rapport validé le ' + D.lockAt + ' - empreinte ' + D.hash, M, y + 2); doc.setTextColor(40); }
   const n = doc.getNumberOfPages();
   for (let i = 1; i <= n; i++) {
     doc.setPage(i); doc.setFontSize(8); doc.setTextColor(125); doc.setFont('helvetica', 'normal');
@@ -505,7 +518,7 @@ const fname = () => {
 };
 function makePdf() {
   if (!window.jspdf) { $('msg').textContent = 'Bibliothèque PDF non chargée.'; return null; }
-  if (!D.sig && !warned) { warned = true; $('msg').textContent = 'Pas encore de signature du client. Touchez à nouveau pour continuer quand même.'; return null; }
+  if (D.clientPresent && !D.sig && !warned) { warned = true; $('msg').textContent = 'Pas encore de signature du client. Touchez à nouveau pour continuer quand même.'; return null; }
   try { return build(); } catch (e) { $('msg').textContent = 'Erreur PDF : ' + e.message; return null; }
 }
 async function saveFile(name, blob, okMsg) {
@@ -538,10 +551,11 @@ $('eml').addEventListener('click', async () => {
 });
 $('share').addEventListener('click', async () => {
   const b = makePdf(); if (!b) return;
-  copyText(D.body);
+  let copied = copySync(D.body);
+  try { if (navigator.clipboard) { navigator.clipboard.writeText(D.body).catch(() => {}); copied = true; } } catch (e) {}
   try {
-    await navigator.share({ files: [new File([b], fname(), { type: 'application/pdf' })], title: D.subj, text: D.body });
-    $('msg').textContent = 'Envoyé vers l\'application choisie. Vérifiez le destinataire (texte aussi copié).'; markSent();
+    await navigator.share({ files: [new File([b], fname(), { type: 'application/pdf' })], text: D.subj });
+    $('msg').textContent = (copied ? 'Texte du mail copié : dans Outlook, appui long dans le corps du mail → Coller. ' : 'Collez le texte du mail (bouton « Copier le mail »). ') + 'Ajoutez le destinataire si besoin.'; markSent();
   } catch (e) { if (e.name !== 'AbortError') $('msg').textContent = 'Partage impossible ici : utilisez « Télécharger le PDF ».'; }
 });
 $('ios').addEventListener('click', async () => {
