@@ -1,7 +1,7 @@
 /* Dossier de chantier – application (PWA) */
 'use strict';
 {
-const VERSION = '1.2.1';
+const VERSION = '1.2.2';
 const ABSENT = 'Le client ou son représentant n\'était pas présent pour la signature. Le présent rapport lui est transmis pour information.';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -768,6 +768,7 @@ window.addEventListener('pagehide', () => saveNow());
 /* démarrage */
 $('ver').textContent = 'Dossier de chantier · version ' + VERSION;
 (async () => {
+  if (!MS_ON) { ls.set('chantier-pending', null); try { Object.keys(localStorage).filter(k => k.startsWith('msal.') || k.includes('login.windows.net')).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
   let pending = ls.get('chantier-pending', null);
   if (pending && Date.now() - pending.at > 15 * 60000) { pending = null; ls.set('chantier-pending', null); }
   const authBack = /[#&?](code|error)=/.test(location.hash + location.search);
